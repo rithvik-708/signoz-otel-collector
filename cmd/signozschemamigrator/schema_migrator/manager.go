@@ -520,6 +520,10 @@ func (m *MigrationManager) WaitForRunningMutations(ctx context.Context) error {
 
 // WaitDistributedDDLQueue waits for all the DDLs to be completed on all the hosts in the cluster.
 func (m *MigrationManager) WaitDistributedDDLQueue(ctx context.Context) error {
+	if m.clusterName == "" {
+		return nil
+	}
+
 	// reset backoff
 	m.backoff.Reset()
 	m.logger.Info("Fetching non-finished DDLs from distributed DDL queue")
@@ -1033,8 +1037,21 @@ func (m *MigrationManager) insertMigrationEntry(ctx context.Context, db string, 
 	return m.conn.Exec(ctx, query)
 }
 
+func updateMigrationEntrySQL(database, cluster string) string {
+	var sql strings.Builder
+	sql.WriteString("ALTER TABLE ")
+	sql.WriteString(database)
+	sql.WriteString(".schema_migrations_v2")
+	if cluster != "" {
+		sql.WriteString(" ON CLUSTER ")
+		sql.WriteString(cluster)
+	}
+	sql.WriteString(" UPDATE status = $1, error = $2, updated_at = $3 WHERE migration_id = $4")
+	return sql.String()
+}
+
 func (m *MigrationManager) updateMigrationEntry(ctx context.Context, db string, migrationID uint64, status string, err string) error {
-	query := fmt.Sprintf("ALTER TABLE %s.schema_migrations_v2 ON CLUSTER %s UPDATE status = $1, error = $2, updated_at = $3 WHERE migration_id = $4", db, m.clusterName)
+	query := updateMigrationEntrySQL(db, m.clusterName)
 	m.logger.Info("Updating migration entry", zap.String("query", query), zap.String("status", status), zap.String("error", err), zap.Uint64("migration_id", migrationID))
 	return m.conn.Exec(ctx, query, status, err, time.Now().UTC().Format("2006-01-02 15:04:05"), migrationID)
 }

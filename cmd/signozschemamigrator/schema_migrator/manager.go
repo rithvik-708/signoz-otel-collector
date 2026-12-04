@@ -148,9 +148,20 @@ func WithBackoff(backoff *backoff.ExponentialBackOff) Option {
 	}
 }
 
+func CreateDatabaseSQL(database, cluster string) string {
+	var sql strings.Builder
+	sql.WriteString("CREATE DATABASE IF NOT EXISTS ")
+	sql.WriteString(database)
+	if cluster != "" {
+		sql.WriteString(" ON CLUSTER ")
+		sql.WriteString(cluster)
+	}
+	return sql.String()
+}
+
 func (m *MigrationManager) createDBs() error {
 	for _, db := range Databases {
-		cmd := fmt.Sprintf("CREATE DATABASE IF NOT EXISTS %s ON CLUSTER %s", db, m.clusterName)
+		cmd := CreateDatabaseSQL(db, m.clusterName)
 		if err := m.conn.Exec(context.Background(), cmd); err != nil {
 			return errors.Join(ErrFailedToCreateDBs, err)
 		}

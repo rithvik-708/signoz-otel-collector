@@ -136,7 +136,7 @@ func (cmd *bootstrap) CreateDatabases(ctx context.Context) error {
 
 	for _, database := range schemamigrator.Databases {
 		if _, ok := databases[database]; !ok {
-			command := fmt.Sprintf("CREATE DATABASE %s ON CLUSTER %s", database, cmd.cluster)
+			command := schemamigrator.CreateDatabaseSQL(database, cmd.cluster)
 			if err := cmd.conn.Exec(ctx, command); err != nil {
 				return err
 			}
